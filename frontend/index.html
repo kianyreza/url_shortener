@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f2f5;
+            margin: 0;
+        }
+        .container {
+            width: 500px;
+            max-width: 90%;
+            padding: 32px;
+            border-radius: 12px;
+            background-color: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        h2 { margin-top: 0; color: #333; }
+        p { color: #555; }
+        input[type="url"] {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #dcdfe6;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        button[type="submit"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            background-color: #1a73e8;
+            color: white;
+            transition: background-color 0.2s ease;
+        }
+        button[type="submit"]:hover { background-color: #185abc; }
+        #result { margin-top: 25px; display: none; }
+        .result-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background-color: #f7f9fc;
+            border: 1px solid #e4e7eb;
+            border-radius: 8px;
+        }
+        #short-url {
+            font-weight: 500;
+            color: #333;
+            text-decoration: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #copy-btn {
+            background-color: #eef1f5;
+            border: 1px solid #dcdfe6;
+            border-radius: 6px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: 500;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s ease;
+            flex-shrink: 0;
+        }
+        #copy-btn:hover { background-color: #e4e7eb; }
+        .copy-state-default, .copy-state-success { display: flex; align-items: center; gap: 6px; }
+        .copy-state-success { color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>URL Shortener</h2>
+        <form id="shorten-form">
+            <input type="url" id="original-url-input" placeholder="Enter your long URL here..." required>
+            <button type="submit">Shorten URL</button>
+        </form>
+        <div id="result">
+            <p>Your short URL is:</p>
+            <div class="result-box">
+                <a href="#" id="short-url" target="_blank"></a>
+                <button id="copy-btn" title="Copy to clipboard">
+                    <span class="copy-state-default">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        <span>Copy</span>
+                    </span>
+                    <span class="copy-state-success" style="display: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        <span>Copied!</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('shorten-form');
+        const urlInput = document.getElementById('original-url-input');
+        const resultDiv = document.getElementById('result');
+        const shortUrlLink = document.getElementById('short-url');
+        const copyBtn = document.getElementById('copy-btn');
+        const defaultState = copyBtn.querySelector('.copy-state-default');
+        const successState = copyBtn.querySelector('.copy-state-success');
+
+        const apiUrl = 'http://127.0.0.1:8000/api/create/';
+        const baseShortUrl = 'http://127.0.0.1:8000/api/';
+
+        form.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            const originalUrl = urlInput.value;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ original_url: originalUrl }),
+                });
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    const message = errorData.original_url ? errorData.original_url[0] : 'An error occurred. Please check the URL.';
+                    throw new Error(message);
+                }
+
+                const data = await response.json();
+                const fullShortUrl = baseShortUrl + data.short_code + '/';
+
+                shortUrlLink.href = fullShortUrl;
+                shortUrlLink.textContent = fullShortUrl;
+                resultDiv.style.display = 'block';
+
+                defaultState.style.display = 'flex';
+                successState.style.display = 'none';
+
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+
+        copyBtn.addEventListener('click', function() {
+            const textToCopy = shortUrlLink.href;
+
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                defaultState.style.display = 'none';
+                successState.style.display = 'flex';
+
+                setTimeout(() => {
+                    defaultState.style.display = 'flex';
+                    successState.style.display = 'none';
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy text: ', err);
+            });
+        });
+    </script>
+</body>
+</html>
